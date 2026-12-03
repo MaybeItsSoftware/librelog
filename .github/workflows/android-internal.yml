@@ -36,6 +36,8 @@ permissions:
   contents: read
   # Counting today's earlier runs for the version code.
   actions: read
+  # OIDC token for GCP Workload Identity Federation (Google Play upload).
+  id-token: write
 
 jobs:
   build:
@@ -182,14 +184,28 @@ jobs:
           ruby-version: "3.3"
           bundler-cache: true
 
+      - name: Authenticate to Google Cloud (WIF)
+        if: ${{ vars.GCP_PLAY_WIF_PROVIDER != '' && vars.GCP_PLAY_SERVICE_ACCOUNT != '' }}
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_PLAY_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_PLAY_SERVICE_ACCOUNT }}
+          create_credentials_file: true
+
       - name: Upload to Play (internal)
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_STORE_SERVICE_ACCOUNT_JSON }}
           RELEASE_STATUS: ${{ inputs.release_status }}
         run: |
-          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then echo "::error::Secret PLAY_STORE_SERVICE_ACCOUNT_JSON is not set"; exit 1; fi
-          KEY="$RUNNER_TEMP/play.json"
-          printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" > "$KEY"
+          if [ -n "${GOOGLE_APPLICATION_CREDENTIALS:-}" ]; then
+            KEY="$GOOGLE_APPLICATION_CREDENTIALS"
+          elif [ -n "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            KEY="$RUNNER_TEMP/play.json"
+            printf '%s' "$PLAY_SERVICE_ACCOUNT_JSON" > "$KEY"
+          else
+            echo "::error::Neither GCP WIF (GCP_PLAY_WIF_PROVIDER/GCP_PLAY_SERVICE_ACCOUNT) nor PLAY_STORE_SERVICE_ACCOUNT_JSON is configured"
+            exit 1
+          fi
           bundle exec fastlane run upload_to_play_store \
             package_name:uk.co.maybeitssoftware.librelog track:internal release_status:"$RELEASE_STATUS" \
             aab:android/app/build/outputs/bundle/release/app-release.aab \

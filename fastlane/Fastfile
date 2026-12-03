@@ -28,11 +28,12 @@ def asc_key
   )
 end
 
-# The Play service account, from PLAY_SERVICE_ACCOUNT_JSON or a file named
-# by PLAY_SERVICE_ACCOUNT_FILE.
+# The Play service account, from GCP WIF (GOOGLE_APPLICATION_CREDENTIALS),
+# a local key file (PLAY_SERVICE_ACCOUNT_FILE), or inline PLAY_SERVICE_ACCOUNT_JSON.
 def play_key
-  file = ENV["PLAY_SERVICE_ACCOUNT_FILE"].to_s
-  file.empty? ? { json_key_data: ENV["PLAY_SERVICE_ACCOUNT_JSON"] } : { json_key: file }
+  file = ENV["GOOGLE_APPLICATION_CREDENTIALS"].to_s
+  file = ENV["PLAY_SERVICE_ACCOUNT_FILE"].to_s if file.strip.empty?
+  file.strip.empty? ? { json_key_data: ENV["PLAY_SERVICE_ACCOUNT_JSON"] } : { json_key: File.expand_path(file) }
 end
 
 platform :android do
