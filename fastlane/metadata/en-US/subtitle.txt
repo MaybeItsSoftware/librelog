@@ -1,1 +1,1 @@
-Free, open-source daily diary
+Daily diary that works offline
