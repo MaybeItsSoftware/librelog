@@ -43,10 +43,11 @@ jobs:
           scripts/build-apple.sh
           cd apple && xcodegen
 
+      # arm64 only: build-apple.sh makes no x86_64 simulator slice.
       - name: Build for the iOS simulator
         run: |
           xcodebuild build -project apple/Librelog.xcodeproj -scheme Librelog \
-            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet
+            -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=NO -quiet
 
       - name: Test on macOS
         run: |
