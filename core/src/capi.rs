@@ -201,6 +201,14 @@ fn store_call(s: &Store, method: &str, a: Value) -> Outcome {
             let (filter, after, limit) = args!(filter: Option<TimelineFilter>, after: Option<TimelineCursor>, limit: u32);
             ok(json!(s.timeline(filter.unwrap_or_default(), after, limit)?))
         }
+        "set_day_rating" => {
+            let (journal_id, date, rating) = args!(journal_id: Option<String>, date: String, rating: Option<i32>);
+            ok(json!(s.set_day_rating(journal_id, date, rating)?))
+        }
+        "day_rating" => {
+            let (journal_id, date) = args!(journal_id: Option<String>, date: String);
+            ok(json!(s.day_rating(journal_id, date)?))
+        }
         "month" => {
             let (year_month, journal_id) = args!(year_month: String, journal_id: Option<String>);
             ok(json!(s.month(year_month, journal_id)?))

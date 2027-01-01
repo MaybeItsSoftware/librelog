@@ -48,6 +48,7 @@ import uk.co.maybeitssoftware.librelog.photos.DayPhotosSection
 import uk.co.maybeitssoftware.librelog.photos.DayPreview
 import uk.co.maybeitssoftware.librelog.photos.DayThumb
 import uk.co.maybeitssoftware.librelog.lock.LockedNoteSection
+import uk.co.maybeitssoftware.librelog.ui.DayRating
 import uk.co.maybeitssoftware.librelog.ui.EntryRow
 import uk.co.maybeitssoftware.librelog.ui.Hairline
 import uk.co.maybeitssoftware.librelog.ui.Haptics
@@ -151,6 +152,10 @@ fun JournalScreen(app: AppModel, openEntry: (String) -> Unit) {
                     Text(Day.relative(today), style = Typeface.title, color = t.ink)
                     Text(Day.longDate(today), style = Typeface.small, color = t.muted)
                 }
+            }
+
+            item(key = "rating$today") {
+                DayRating(app, today, Modifier.padding(top = 12.dp))
             }
 
             dayGroup(

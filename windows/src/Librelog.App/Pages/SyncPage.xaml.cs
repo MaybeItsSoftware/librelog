@@ -401,8 +401,10 @@ public sealed partial class SyncPage : Page
         var dialog = Dialog(
             $"Import from {preview.SourceName}",
             PreviewContent(preview, this),
-            preview.ToImport == 0 ? "Nothing new to import" : $"Import {Entries(preview.ToImport)}");
-        dialog.IsPrimaryButtonEnabled = preview.ToImport > 0;
+            preview.ToImport > 0 ? $"Import {Entries(preview.ToImport)}"
+                : preview.DayRatings > 0 ? $"Import {Ratings(preview.DayRatings)}"
+                : "Nothing new to import");
+        dialog.IsPrimaryButtonEnabled = preview.ToImport > 0 || preview.DayRatings > 0;
         if (await dialog.ShowAsync() != ContentDialogResult.Primary) return;
 
         ShowTransfer("Importing…");
@@ -410,9 +412,14 @@ public sealed partial class SyncPage : Page
         {
             // Write refreshes every screen and schedules a sync push.
             var result = await AppServices.Write(s => s.ImportFile(path));
-            ShowDone(result.Imported, n => result.Skipped == 0
-                ? $"Imported {Entries(n)}."
-                : $"Imported {Entries(n)}; skipped {result.Skipped} already in your journal.");
+            var onlyRatings = result.Imported == 0 && result.DayRatings > 0;
+            ShowDone(onlyRatings ? result.DayRatings : result.Imported, n =>
+            {
+                var what = onlyRatings ? Ratings(n) : Entries(n);
+                return result.Skipped == 0
+                    ? $"Imported {what}."
+                    : $"Imported {what}; skipped {result.Skipped} already in your journal.";
+            });
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -439,8 +446,11 @@ public sealed partial class SyncPage : Page
             : "";
         Line(Entries(p.Entries) + range);
         if (p.AlreadyImported > 0) Line($"{p.AlreadyImported} already imported, will be skipped.", dim: true);
+        if (p.DayRatings > 0) Line(Ratings(p.DayRatings), dim: true);
         if (p.Tags > 0) Line(p.Tags == 1 ? "1 tag" : $"{p.Tags} tags", dim: true);
         foreach (var w in p.Warnings) Line(w, dim: true);
         return panel;
     }
+
+    private static string Ratings(uint n) => n == 1 ? "1 day rating" : $"{n} day ratings";
 }

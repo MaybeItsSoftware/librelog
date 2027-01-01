@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Month grid (SPEC.md §6.3). Days with entries are tinted by their rating;
-/// tapping one shows that day's entries underneath.
+/// Month grid (SPEC.md §6.3). Days are marked by their day rating, or failing
+/// that their entries' stars; tapping one shows its rating and entries.
 struct CalendarView: View {
     @Environment(AppModel.self) private var app
     /// The month showing, "YYYY-MM"; the pager's scroll position.
@@ -29,6 +29,11 @@ struct CalendarView: View {
                 pager
                 if let selected {
                     SectionHeader(title: Day.title(selected), trailing: dayEntries.isEmpty ? nil : "\(dayEntries.count)")
+                    if selected <= Day.today {
+                        DayRatingRow(date: selected)
+                            .id(selected)
+                            .padding(.vertical, 8)
+                    }
                     if dayEntries.isEmpty {
                         Text("No entries")
                             .font(.system(size: 14))
@@ -197,7 +202,7 @@ private struct MonthGrid: View {
                     .font(Typeface.mono(14, relativeTo: .body))
                     .foregroundStyle(day > Day.today ? Color.dim : Color.ink)
                 Circle()
-                    .fill(mark.map { ratingColor($0.rating) } ?? .clear)
+                    .fill(mark.map { $0.entryCount > 0 ? ratingColor(stars($0)) : .clear } ?? .clear)
                     .frame(width: 6, height: 6)
             }
             .frame(maxWidth: .infinity, minHeight: Self.rowHeight)
@@ -212,11 +217,19 @@ private struct MonthGrid: View {
                     RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Color.hairline)
                 }
             }
+            .background {
+                // A rated day is tinted, whether or not anything's written.
+                if let mark, mark.dayRating != nil {
+                    RoundedRectangle(cornerRadius: Radius.control)
+                        .fill(ratingColor(stars(mark)).opacity(0.16))
+                        .padding(3)
+                }
+            }
             .background { band(mark, day: day, column: column, last: last) }
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable(scale: 0.92))
-        .accessibilityLabel("\(Day.title(day)), \(mark?.entryCount ?? 0) entries")
+        .accessibilityLabel("\(Day.title(day)), \(mark?.entryCount ?? 0) entries\(mark?.dayRating.map { ", rated \($0) out of 10" } ?? "")")
     }
 
     /// Days covered by a multi-day entry share one band. Its ends are round,
@@ -237,6 +250,11 @@ private struct MonthGrid: View {
                 .padding(.vertical, 6)
                 .transition(.opacity)
         }
+    }
+
+    /// The day rating (1–10) on the stars' scale, or else the entries' stars.
+    private func stars(_ mark: DayMark) -> Double? {
+        mark.dayRating.map { Double($0) / 2 } ?? mark.rating
     }
 
     /// No rating: ink dot. Rated: raspberry → amber → emerald.

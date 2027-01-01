@@ -75,7 +75,8 @@ public sealed record EntrySummary(
 
 /// SpanBefore / SpanAfter: a multi-day entry continues into the previous /
 /// next day, so the calendar can join the days into one band.
-public sealed record DayMark(string Date, uint EntryCount, double? Rating, bool SpanBefore = false, bool SpanAfter = false);
+public sealed record DayMark(string Date, uint EntryCount, double? Rating, bool SpanBefore = false, bool SpanAfter = false,
+    int? DayRating = null);
 
 /// Search snippet with matches wrapped in U+E000 … U+E001.
 public sealed record SearchHit(EntrySummary Entry, string Snippet);
@@ -123,7 +124,7 @@ public sealed record ExportSummary(uint Entries, string Path);
 /// or "Markdown" (kept a string so the JSON stays reflection-free).
 public sealed record ImportPreview(
     string Source, uint Entries, uint AlreadyImported, uint Tags,
-    string? FirstDate, string? LastDate, uint SkippedImages, IReadOnlyList<string> Warnings)
+    string? FirstDate, string? LastDate, uint SkippedImages, IReadOnlyList<string> Warnings, uint DayRatings = 0)
 {
     public uint ToImport => Entries - Math.Min(AlreadyImported, Entries);
 
@@ -136,7 +137,7 @@ public sealed record ImportPreview(
     };
 }
 
-public sealed record ImportResult(string Source, uint Imported, uint Skipped);
+public sealed record ImportResult(string Source, uint Imported, uint Skipped, uint DayRatings = 0);
 
 /// A photo to keep on a day (core/src/media.rs, docs/photos.md). The core
 /// moves Path and PreviewPath into its media folders, so the app must not use

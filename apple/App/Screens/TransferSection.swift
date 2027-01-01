@@ -76,7 +76,7 @@ struct TransferSection: View {
                     .font(Typeface.mono(17, relativeTo: .body))
                     .foregroundStyle(Color.ink)
                     .contentTransition(.numericText(value: Double(shown)))
-                Text(r.imported == 1 ? "entry imported" : "entries imported")
+                Text(importedNoun(r))
                     .font(.system(size: 14))
                     .foregroundStyle(Color.ink)
             }
@@ -92,6 +92,14 @@ struct TransferSection: View {
         .background(Color.success.opacity(flash ? 0.1 : 0), in: RoundedRectangle(cornerRadius: Radius.control))
         .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Color.success.opacity(flash ? 0.4 : 0)))
         .accessibilityElement(children: .combine)
+    }
+
+    /// What the count in `importedRow` is of: a backup may add only ratings.
+    private func importedNoun(_ r: ImportResult) -> LocalizedStringKey {
+        if r.imported == 0 && r.dayRatings > 0 {
+            return r.dayRatings == 1 ? "day rating imported" : "day ratings imported"
+        }
+        return r.imported == 1 ? "entry imported" : "entries imported"
     }
 
     private func row(_ title: LocalizedStringKey, symbol: String) -> some View {
@@ -162,7 +170,7 @@ struct TransferSection: View {
             outcome = r
             app.changed()
             app.sync.schedulePush()
-            Task { await celebrate(r.imported) }
+            Task { await celebrate(r.imported > 0 ? r.imported : r.dayRatings) }
         } catch {
             failure = error.localizedDescription
         }
@@ -241,6 +249,13 @@ private struct ImportPreviewSheet: View {
     private var p: ImportPreview { pending.preview }
     private var toImport: UInt32 { p.entries - min(p.alreadyImported, p.entries) }
 
+    private var label: String {
+        if toImport == 0 && p.dayRatings > 0 {
+            return p.dayRatings == 1 ? String(localized: "Import 1 day rating") : String(localized: "Import \(p.dayRatings) day ratings")
+        }
+        return toImport == 1 ? String(localized: "Import 1 entry") : String(localized: "Import \(toImport) entries")
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -251,6 +266,7 @@ private struct ImportPreviewSheet: View {
                         LabeledContent("Dates", value: first == last ? Day.short(first) : "\(Day.short(first)) – \(Day.short(last))")
                     }
                     if p.tags > 0 { LabeledContent("Tags", value: "\(p.tags)") }
+                    if p.dayRatings > 0 { LabeledContent("Day ratings", value: "\(p.dayRatings)") }
                     if p.alreadyImported > 0 {
                         Text("\(p.alreadyImported) already in your journal and will be skipped.")
                             .font(.system(size: 13))
@@ -273,11 +289,11 @@ private struct ImportPreviewSheet: View {
                         onImport()
                         dismiss()
                     } label: {
-                        Text(toImport == 1 ? "Import 1 entry" : "Import \(toImport) entries")
+                        Text(label)
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(toImport == 0)
+                    .disabled(toImport == 0 && p.dayRatings == 0)
                     .listRowBackground(Color.clear)
                 }
             }

@@ -164,6 +164,7 @@ fun ImportExportSection(app: AppModel) {
     preview?.let { pending ->
         val p = pending.preview
         val toImport = (p.entries - p.alreadyImported).toInt()
+        val ratings = p.dayRatings.toInt()
         val dismiss = {
             pending.file.delete()
             preview = null
@@ -177,6 +178,9 @@ fun ImportExportSection(app: AppModel) {
                     style = Typeface.ui,
                     color = t.ink,
                 )
+                if (ratings > 0) {
+                    Text(plural(ratings, "%d day rating", "%d day ratings"), style = Typeface.small, color = t.muted)
+                }
                 if (p.alreadyImported > 0u) {
                     Text("${p.alreadyImported} already imported, will be skipped", style = Typeface.small, color = t.muted)
                 }
@@ -186,8 +190,12 @@ fun ImportExportSection(app: AppModel) {
                 p.warnings.forEach { Text(it, style = Typeface.small, color = t.muted) }
             }
             PrimaryButton(
-                if (toImport > 0) plural(toImport, "Import %d entry", "Import %d entries") else "Nothing new to import",
-                enabled = toImport > 0 && !busy,
+                when {
+                    toImport > 0 -> plural(toImport, "Import %d entry", "Import %d entries")
+                    ratings > 0 -> plural(ratings, "Import %d day rating", "Import %d day ratings")
+                    else -> "Nothing new to import"
+                },
+                enabled = (toImport > 0 || ratings > 0) && !busy,
                 onClick = {
                     scope.launch {
                         busy = true
@@ -199,8 +207,13 @@ fun ImportExportSection(app: AppModel) {
                             .onSuccess { r ->
                                 val skipped = if (r.skipped > 0u) ", skipped ${r.skipped}" else ""
                                 val n = r.imported.toInt()
-                                message = Message((if (n == 1) "Imported %d entry" else "Imported %d entries") + skipped, false, n)
-                                if (n > 0) Haptics.confirm(haptics)
+                                val rated = r.dayRatings.toInt()
+                                message = if (n == 0 && rated > 0) {
+                                    Message((if (rated == 1) "Imported %d day rating" else "Imported %d day ratings") + skipped, false, rated)
+                                } else {
+                                    Message((if (n == 1) "Imported %d entry" else "Imported %d entries") + skipped, false, n)
+                                }
+                                if (n > 0 || rated > 0) Haptics.confirm(haptics)
                                 app.changed()
                                 app.sync.schedulePush()
                             }

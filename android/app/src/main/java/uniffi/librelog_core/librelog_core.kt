@@ -711,6 +711,10 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_librelog_core_checksum_method_store_update_own_event(
     ): Int
+    external fun uniffi_librelog_core_checksum_method_store_day_rating(
+    ): Int
+    external fun uniffi_librelog_core_checksum_method_store_set_day_rating(
+    ): Int
     external fun uniffi_librelog_core_checksum_method_store_check_lock_password(
     ): Int
     external fun uniffi_librelog_core_checksum_method_store_has_locked_note(
@@ -907,6 +911,10 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_librelog_core_fn_method_store_update_own_event(`ptr`: Long,`id`: RustBuffer.ByValue,`event`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    external fun uniffi_librelog_core_fn_method_store_day_rating(`ptr`: Long,`journalId`: RustBuffer.ByValue,`date`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    external fun uniffi_librelog_core_fn_method_store_set_day_rating(`ptr`: Long,`journalId`: RustBuffer.ByValue,`date`: RustBuffer.ByValue,`rating`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     external fun uniffi_librelog_core_fn_method_store_check_lock_password(`ptr`: Long,`password`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Byte
     external fun uniffi_librelog_core_fn_method_store_has_locked_note(`ptr`: Long,`journalId`: RustBuffer.ByValue,`date`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -1226,6 +1234,12 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_librelog_core_checksum_method_store_update_own_event() and 0xFFFF) != 63057) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_librelog_core_checksum_method_store_day_rating() and 0xFFFF) != 63605) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_librelog_core_checksum_method_store_set_day_rating() and 0xFFFF) != 44566) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_librelog_core_checksum_method_store_check_lock_password() and 0xFFFF) != 3263) {
@@ -1642,6 +1656,29 @@ public object FfiConverterUInt: FfiConverter<UInt, Int> {
 
     override fun write(value: UInt, buf: ByteBuffer) {
         buf.putInt(value.toInt())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterInt: FfiConverter<Int, Int> {
+    override fun lift(value: Int): Int {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Int {
+        return buf.getInt()
+    }
+
+    override fun lower(value: Int): Int {
+        return value
+    }
+
+    override fun allocationSize(value: Int) = 4UL
+
+    override fun write(value: Int, buf: ByteBuffer) {
+        buf.putInt(value)
     }
 }
 
@@ -2282,6 +2319,17 @@ public interface StoreInterface {
     fun `updateOwnEvent`(`id`: kotlin.String, `event`: OwnEvent): KeptEvent
     
     /**
+     * A day's rating from 1 to 10, if it has one.
+     */
+    fun `dayRating`(`journalId`: kotlin.String?, `date`: kotlin.String): kotlin.Int?
+    
+    /**
+     * Rates a day from 1 to 10, or clears its rating with none. Without a
+     * journal, the default one.
+     */
+    fun `setDayRating`(`journalId`: kotlin.String?, `date`: kotlin.String, `rating`: kotlin.Int?)
+    
+    /**
      * Whether the password is right, without opening anything.
      */
     fun `checkLockPassword`(`password`: kotlin.String): kotlin.Boolean
@@ -2881,6 +2929,45 @@ open class Store: Disposable, AutoCloseable, StoreInterface
     }
     )
     }
+    
+
+    
+    /**
+     * A day's rating from 1 to 10, if it has one.
+     */
+    @Throws(CoreException::class)override fun `dayRating`(`journalId`: kotlin.String?, `date`: kotlin.String): kotlin.Int? {
+            return FfiConverterOptionalInt.lift(
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_librelog_core_fn_method_store_day_rating(
+        it,
+        
+        FfiConverterOptionalString.lower(`journalId`),
+        FfiConverterString.lower(`date`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Rates a day from 1 to 10, or clears its rating with none. Without a
+     * journal, the default one.
+     */
+    @Throws(CoreException::class)override fun `setDayRating`(`journalId`: kotlin.String?, `date`: kotlin.String, `rating`: kotlin.Int?)
+        = 
+    callWithHandle {
+    uniffiRustCallWithError(CoreException) { _status ->
+    UniffiLib.uniffi_librelog_core_fn_method_store_set_day_rating(
+        it,
+        
+        FfiConverterOptionalString.lower(`journalId`),
+        FfiConverterString.lower(`date`),
+        FfiConverterOptionalInt.lower(`rating`),_status)
+}
+    }
+    
     
 
     
@@ -4374,6 +4461,12 @@ data class DayMark (
     var `rating`: kotlin.Double?
     , 
     /**
+     * The day's own rating from 1 to 10 (day_rating.rs). A rated day is
+     * listed even with no entries.
+     */
+    var `dayRating`: kotlin.Int?
+    , 
+    /**
      * A multi-day entry covers this day and the day before / after, so the
      * calendar can draw it as one band.
      */
@@ -4399,6 +4492,7 @@ public object FfiConverterTypeDayMark: FfiConverterRustBuffer<DayMark> {
             FfiConverterString.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterOptionalDouble.read(buf),
+            FfiConverterOptionalInt.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
         )
@@ -4408,6 +4502,7 @@ public object FfiConverterTypeDayMark: FfiConverterRustBuffer<DayMark> {
             FfiConverterString.allocationSize(value.`date`) +
             FfiConverterUInt.allocationSize(value.`entryCount`) +
             FfiConverterOptionalDouble.allocationSize(value.`rating`) +
+            FfiConverterOptionalInt.allocationSize(value.`dayRating`) +
             FfiConverterBoolean.allocationSize(value.`spanBefore`) +
             FfiConverterBoolean.allocationSize(value.`spanAfter`)
     )
@@ -4416,6 +4511,7 @@ public object FfiConverterTypeDayMark: FfiConverterRustBuffer<DayMark> {
             FfiConverterString.write(value.`date`, buf)
             FfiConverterUInt.write(value.`entryCount`, buf)
             FfiConverterOptionalDouble.write(value.`rating`, buf)
+            FfiConverterOptionalInt.write(value.`dayRating`, buf)
             FfiConverterBoolean.write(value.`spanBefore`, buf)
             FfiConverterBoolean.write(value.`spanAfter`, buf)
     }
@@ -4782,6 +4878,11 @@ data class ImportPreview (
     var `skippedImages`: kotlin.UInt
     , 
     /**
+     * Day ratings the file would add (to days that have none).
+     */
+    var `dayRatings`: kotlin.UInt
+    , 
+    /**
      * Things worth telling the user before they go ahead.
      */
     var `warnings`: List<kotlin.String>
@@ -4808,6 +4909,7 @@ public object FfiConverterTypeImportPreview: FfiConverterRustBuffer<ImportPrevie
             FfiConverterOptionalString.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
             FfiConverterSequenceString.read(buf),
         )
     }
@@ -4820,6 +4922,7 @@ public object FfiConverterTypeImportPreview: FfiConverterRustBuffer<ImportPrevie
             FfiConverterOptionalString.allocationSize(value.`firstDate`) +
             FfiConverterOptionalString.allocationSize(value.`lastDate`) +
             FfiConverterUInt.allocationSize(value.`skippedImages`) +
+            FfiConverterUInt.allocationSize(value.`dayRatings`) +
             FfiConverterSequenceString.allocationSize(value.`warnings`)
     )
 
@@ -4831,6 +4934,7 @@ public object FfiConverterTypeImportPreview: FfiConverterRustBuffer<ImportPrevie
             FfiConverterOptionalString.write(value.`firstDate`, buf)
             FfiConverterOptionalString.write(value.`lastDate`, buf)
             FfiConverterUInt.write(value.`skippedImages`, buf)
+            FfiConverterUInt.write(value.`dayRatings`, buf)
             FfiConverterSequenceString.write(value.`warnings`, buf)
     }
 }
@@ -4843,6 +4947,11 @@ data class ImportResult (
     var `imported`: kotlin.UInt
     , 
     var `skipped`: kotlin.UInt
+    , 
+    /**
+     * Day ratings added.
+     */
+    var `dayRatings`: kotlin.UInt
     
 ){
     
@@ -4862,19 +4971,22 @@ public object FfiConverterTypeImportResult: FfiConverterRustBuffer<ImportResult>
             FfiConverterTypeImportSource.read(buf),
             FfiConverterUInt.read(buf),
             FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
         )
     }
 
     override fun allocationSize(value: ImportResult) = (
             FfiConverterTypeImportSource.allocationSize(value.`source`) +
             FfiConverterUInt.allocationSize(value.`imported`) +
-            FfiConverterUInt.allocationSize(value.`skipped`)
+            FfiConverterUInt.allocationSize(value.`skipped`) +
+            FfiConverterUInt.allocationSize(value.`dayRatings`)
     )
 
     override fun write(value: ImportResult, buf: ByteBuffer) {
             FfiConverterTypeImportSource.write(value.`source`, buf)
             FfiConverterUInt.write(value.`imported`, buf)
             FfiConverterUInt.write(value.`skipped`, buf)
+            FfiConverterUInt.write(value.`dayRatings`, buf)
     }
 }
 
@@ -6675,6 +6787,38 @@ public object FfiConverterOptionalUInt: FfiConverterRustBuffer<kotlin.UInt?> {
         } else {
             buf.put(1)
             FfiConverterUInt.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalInt: FfiConverterRustBuffer<kotlin.Int?> {
+    override fun read(buf: ByteBuffer): kotlin.Int? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterInt.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Int?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterInt.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Int?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterInt.write(value, buf)
         }
     }
 }

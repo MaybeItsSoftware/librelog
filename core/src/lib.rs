@@ -9,6 +9,7 @@ pub mod capi;
 mod calendar;
 mod changes;
 mod crypto;
+mod day_rating;
 mod db;
 pub mod doc;
 mod error;

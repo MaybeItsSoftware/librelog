@@ -84,6 +84,8 @@ public sealed partial class CalendarPage : Page
         if (picked) Motion.FadeIn(DayList);
         DayList.ItemsSource = entries.Select(e => new DayEntry(e, day)).ToList();
         NothingText.Visibility = Format.Shown(entries.Count == 0);
+        Rating.Date = day;
+        Rating.Visibility = Format.Shown(string.CompareOrdinal(day, AppServices.Today) <= 0);
         Photos.Date = day;
         DayEvents.Date = day;
         LockedNote.Date = day;
@@ -147,7 +149,7 @@ public sealed partial class CalendarPage : Page
                 Height = 6,
                 Fill = RatingBrush(mark),
                 HorizontalAlignment = HorizontalAlignment.Center,
-                Visibility = Format.Shown(mark is not null),
+                Visibility = Format.Shown(mark is { EntryCount: > 0 }),
             };
             var button = new Button
             {
@@ -163,8 +165,12 @@ public sealed partial class CalendarPage : Page
                 CornerRadius = new CornerRadius(6),
                 Tag = ymd,
             };
+            // A rated day is tinted, whether or not anything's written.
+            if (!isSelected && mark?.DayRating is not null && RatingBrush(mark) is SolidColorBrush tint)
+                button.Background = new SolidColorBrush(tint.Color) { Opacity = 0.16 };
             ToolTipService.SetToolTip(button, mark is null ? Format.LongDate(ymd)
-                : $"{Format.LongDate(ymd)} · {mark.EntryCount} {(mark.EntryCount == 1 ? "entry" : "entries")}");
+                : $"{Format.LongDate(ymd)} · {mark.EntryCount} {(mark.EntryCount == 1 ? "entry" : "entries")}"
+                    + (mark.DayRating is { } r ? $" · rated {r} out of 10" : ""));
             button.Click += OnDayClick;
             Motion.Press(button);
             if (isSelected && popSelected)
@@ -179,8 +185,9 @@ public sealed partial class CalendarPage : Page
         }
     }
 
-    /// Tinted by rating: raspberry below 2, amber below 3.5, emerald above.
-    private Brush RatingBrush(DayMark? mark) => mark?.Rating switch
+    /// Tinted by the day rating (1–10, on the stars' scale), or else the
+    /// entries' stars: raspberry below 2, amber below 3.5, emerald above.
+    private Brush RatingBrush(DayMark? mark) => (mark?.DayRating / 2.0 ?? mark?.Rating) switch
     {
         null => Themed("MutedBrush"),
         < 2 => Themed("RaspberryBrush"),

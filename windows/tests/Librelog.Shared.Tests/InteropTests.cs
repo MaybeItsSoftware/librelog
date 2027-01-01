@@ -35,6 +35,14 @@ public sealed class InteropTests : IDisposable
         Assert.Equal(1u, store.Month("2026-10")[0].EntryCount);
         Assert.Single(store.Timeline(null, null, 10));
         Assert.Equal(1u, store.Stats("2026-10-03").CurrentStreak);
+
+        Assert.Null(store.DayRating("2026-10-07"));
+        store.SetDayRating("2026-10-07", 8);
+        Assert.Equal(8, store.DayRating("2026-10-07"));
+        var rated = store.Month("2026-10").Single(m => m.Date == "2026-10-07");
+        Assert.Equal((0u, 8), (rated.EntryCount, rated.DayRating));
+        store.SetDayRating("2026-10-07", null);
+        Assert.Null(store.DayRating("2026-10-07"));
     }
 
     [Fact]

@@ -61,6 +61,8 @@ public sealed partial class JournalPage : Page
     // its own list item, kept across reloads.
     private readonly DayPhotosView todayPhotos = new() { ShowAdd = false };
     private readonly ListViewItem todayPhotosItem;
+    private readonly DayRatingView todayRating = new();
+    private readonly ListViewItem todayRatingItem;
     private bool entering = true;     // the staggered entrance plays on first load only
     private string? lastDay;          // the day of the last item added
     private TimelineCursor? after;    // where the next page starts
@@ -77,6 +79,12 @@ public sealed partial class JournalPage : Page
             Content = todayPhotos,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Padding = new Thickness(0, 8, 0, 8),
+        };
+        todayRatingItem = new ListViewItem
+        {
+            Content = todayRating,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(0, 4, 0, 8),
         };
         List.ItemsSource = items;
         Loaded += (_, _) =>
@@ -118,6 +126,8 @@ public sealed partial class JournalPage : Page
         items.Clear();
         after = null;
         items.Add(Heading(today));
+        todayRating.Date = today;
+        items.Add(todayRatingItem);
         items.Add(new JournalRule());
         if (todays.Count == 0)
             items.Add(new JournalAction(JournalActionKind.NewEntry, "New entry", GlyphAdd));

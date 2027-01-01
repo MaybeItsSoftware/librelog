@@ -1,5 +1,5 @@
-<!-- Month grid (SPEC.md §6.3): days with entries tinted by rating; select a
-     day to see its entries, events, photos and locked note underneath. Months slide in the way
+<!-- Month grid (SPEC.md §6.3): days marked by their rating; select a
+     day to see its rating, entries, events, photos and locked note underneath. Months slide in the way
      you're going; swipe or scroll sideways to turn them, or pick one from
      the title. -->
 <Page
@@ -75,6 +75,7 @@
 
             <StackPanel Spacing="8">
                 <TextBlock x:Name="SelectedText" Style="{StaticResource MicroLabel}" />
+                <pages:DayRatingView x:Name="Rating" />
                 <TextBlock x:Name="NothingText" Text="Nothing written this day." Style="{StaticResource BodyText}" Foreground="{ThemeResource MutedBrush}" />
                 <ListView x:Name="DayList" SelectionMode="None" IsItemClickEnabled="True" ItemClick="OnEntryClick">
                     <ListView.ItemTemplate>
