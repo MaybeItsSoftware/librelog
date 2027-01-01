@@ -22,6 +22,7 @@ struct JournalView: View {
     var body: some View {
         List {
             heading
+            todayRating
             todayRule
             todaySection
             ForEach(earlierDays, id: \.date) { day in
@@ -78,6 +79,15 @@ struct JournalView: View {
         }
         .listRowBackground(Color.paper)
         .listRowSeparator(.hidden)
+    }
+
+    private var todayRating: some View {
+        TimelineView(.everyMinute) { _ in
+            DayRatingRow(date: Day.today)
+        }
+        .listRowBackground(Color.paper)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 10, trailing: 20))
     }
 
     /// The rule under today's heading.

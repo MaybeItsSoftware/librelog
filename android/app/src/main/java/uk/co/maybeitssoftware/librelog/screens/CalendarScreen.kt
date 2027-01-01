@@ -92,6 +92,7 @@ import uk.co.maybeitssoftware.librelog.ui.Radius
 import uk.co.maybeitssoftware.librelog.ui.Reveal
 import uk.co.maybeitssoftware.librelog.ui.SectionHeader
 import uk.co.maybeitssoftware.librelog.ui.Tokens
+import uk.co.maybeitssoftware.librelog.ui.DayRating
 import uk.co.maybeitssoftware.librelog.ui.Typeface
 import uk.co.maybeitssoftware.librelog.ui.motion
 import uk.co.maybeitssoftware.librelog.ui.pressable
@@ -100,8 +101,9 @@ import uniffi.librelog_core.DayMark
 import uniffi.librelog_core.EntrySummary
 
 /**
- * Month grid (SPEC.md §6.3). Days with entries are tinted by their rating;
- * tapping one shows that day's entries, calendar and photos underneath.
+ * Month grid (SPEC.md §6.3). Days are tinted by their day rating, or failing
+ * that their entries' stars; a dot marks the ones with entries.
+ * Tapping one shows that day's rating, entries, calendar and photos underneath.
  * Months are pages: swipe (the grid follows the finger and settles with a
  * spring), use the arrows, or tap the title to jump to any month.
  */
@@ -213,6 +215,7 @@ fun CalendarScreen(app: AppModel, openEntry: (String) -> Unit) {
             // Waits for the chosen day's entries before swapping, so the old
             // day's rows don't flash under the new title.
             Column(Modifier.animateContentSize(m.glide())) {
+                DayRating(app, selected, Modifier.padding(top = 12.dp, bottom = 4.dp))
                 AnimatedContent(
                     shownDay to dayEntries,
                     transitionSpec = { fadeIn(m.standard()) togetherWith fadeOut(m.quick()) },
@@ -372,7 +375,9 @@ private fun monthSlide(m: Motion, forward: Boolean): ContentTransform {
 @Composable
 private fun DayCell(date: String, mark: DayMark?, selected: Boolean, today: Boolean, future: Boolean, t: Tokens, m: Motion, onClick: () -> Unit) {
     val shape = RoundedCornerShape(Radius.control)
-    val tint = mark?.let { ratingColor(it.rating, t) }
+    // A day rating (1–10) tints on the same scale as entry stars (0–5).
+    val tint = mark?.let { ratingColor(it.dayRating?.let { r -> r / 2.0 } ?: it.rating, t) }
+    val rated = mark?.dayRating?.let { ", rated $it out of 10" }.orEmpty()
     val fill by animateColorAsState(tint?.copy(alpha = 0.14f) ?: Color.Transparent, m.standard(), label = "fill")
     val ring by animateColorAsState(
         if (selected) t.primary else tint?.copy(alpha = 0.4f) ?: Color.Transparent,
@@ -384,7 +389,8 @@ private fun DayCell(date: String, mark: DayMark?, selected: Boolean, today: Bool
             .fillMaxSize()
             .pressable(enabled = !future, pressedScale = 0.88f, onClick = onClick)
             .background(fill, shape)
-            .border(if (selected) 1.5.dp else 1.dp, ring, shape),
+            .border(if (selected) 1.5.dp else 1.dp, ring, shape)
+            .semantics { if (rated.isNotEmpty()) contentDescription = "${date.takeLast(2).trimStart('0')}$rated" },
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -397,7 +403,7 @@ private fun DayCell(date: String, mark: DayMark?, selected: Boolean, today: Bool
             },
         )
         androidx.compose.animation.AnimatedVisibility(
-            visible = mark != null,
+            visible = mark != null && mark.entryCount > 0u,
             enter = if (m.reduced) EnterTransition.None else scaleIn(m.settle()) + fadeIn(m.quick()),
             exit = fadeOut(m.quick()),
             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp),

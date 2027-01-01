@@ -68,6 +68,8 @@ pub struct ImportPreview {
     pub first_date: Option<String>,
     pub last_date: Option<String>,
     pub skipped_images: u32,
+    /// Day ratings the file would add (to days that have none).
+    pub day_ratings: u32,
     /// Things worth telling the user before they go ahead.
     pub warnings: Vec<String>,
 }
@@ -77,6 +79,8 @@ pub struct ImportResult {
     pub source: ImportSource,
     pub imported: u32,
     pub skipped: u32,
+    /// Day ratings added.
+    pub day_ratings: u32,
 }
 
 #[uniffi::export]
@@ -139,6 +143,14 @@ struct ExportedJournal {
     name: String,
     #[serde(default)]
     color: Option<String>,
+}
+
+/// A day's 1–10 rating (day_rating.rs). Older versions ignore the list.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct ExportedDayRating {
+    journal_id: String,
+    date: String,
+    rating: i32,
 }
 
 fn load_for_export(conn: &Connection, journal_id: Option<&str>) -> Result<(Vec<ExportedJournal>, Vec<ExportedEntry>)> {
@@ -217,6 +229,11 @@ pub fn export(conn: &Connection, format: ExportFormat, path: &str, journal_id: O
                     "exported_at": now_rfc3339(),
                     "journals": journals,
                     "entries": entries,
+                    "day_ratings": crate::day_rating::all(conn)?
+                        .into_iter()
+                        .filter(|(j, _, _)| journal_id.is_none_or(|only| only == j.as_str()))
+                        .map(|(journal_id, date, rating)| ExportedDayRating { journal_id, date, rating })
+                        .collect::<Vec<_>>(),
                 });
                 std::fs::write(&tmp, serde_json::to_vec_pretty(&doc)?).map_err(io)?;
             }
@@ -443,6 +460,7 @@ struct Read_ {
     source: ImportSource,
     entries: Vec<Incoming>,
     journals: Vec<ExportedJournal>,
+    day_ratings: Vec<ExportedDayRating>,
     skipped_images: u32,
     warnings: Vec<String>,
 }
@@ -585,6 +603,8 @@ fn read_librelog(v: Value) -> Result<Read_> {
         #[serde(default)]
         journals: Vec<ExportedJournal>,
         entries: Vec<ExportedEntry>,
+        #[serde(default)]
+        day_ratings: Vec<ExportedDayRating>,
     }
     let f: File_ = serde_json::from_value(v)?;
     let entries = f
@@ -606,7 +626,7 @@ fn read_librelog(v: Value) -> Result<Read_> {
             created_at: e.created_at,
         })
         .collect();
-    Ok(Read_ { source: ImportSource::Librelog, entries, journals: f.journals, skipped_images: 0, warnings: vec![] })
+    Ok(Read_ { source: ImportSource::Librelog, entries, journals: f.journals, day_ratings: f.day_ratings, skipped_images: 0, warnings: vec![] })
 }
 
 // --- Day One -------------------------------------------------------------------
@@ -657,7 +677,7 @@ fn read_day_one(journals: &[Value]) -> Result<Read_> {
     if bad_zone {
         warnings.push("Some Day One entries had an unknown time zone; their times are shown in UTC.".into());
     }
-    Ok(Read_ { source: ImportSource::DayOne, entries, journals: vec![], skipped_images: images, warnings })
+    Ok(Read_ { source: ImportSource::DayOne, entries, journals: vec![], day_ratings: vec![], skipped_images: images, warnings })
 }
 
 // --- Daylio --------------------------------------------------------------------
@@ -730,7 +750,7 @@ fn read_daylio(bytes: &[u8]) -> Result<Read_> {
         m.sort();
         warnings.push(format!("Custom moods become tags rather than a rating: {}.", m.join(", ")));
     }
-    Ok(Read_ { source: ImportSource::Daylio, entries, journals: vec![], skipped_images: 0, warnings })
+    Ok(Read_ { source: ImportSource::Daylio, entries, journals: vec![], day_ratings: vec![], skipped_images: 0, warnings })
 }
 
 fn is_sqlite(path: &str) -> bool {
@@ -862,7 +882,7 @@ fn read_diarium(path: &str) -> Result<Read_> {
     if undated > 0 {
         warnings.push(format!("{undated} entries had no readable date and were left out."));
     }
-    Ok(Read_ { source: ImportSource::Diarium, entries, journals: vec![], skipped_images: photos, warnings })
+    Ok(Read_ { source: ImportSource::Diarium, entries, journals: vec![], day_ratings: vec![], skipped_images: photos, warnings })
 }
 
 /// "8:05 PM" / "20:05" → "20:05".
@@ -1022,7 +1042,7 @@ fn read_markdown(docs: &[&Doc]) -> Result<Read_> {
             if undated == 1 { "" } else { "s" }
         ));
     }
-    Ok(Read_ { source: ImportSource::Markdown, entries, journals: vec![], skipped_images: images, warnings })
+    Ok(Read_ { source: ImportSource::Markdown, entries, journals: vec![], day_ratings: vec![], skipped_images: images, warnings })
 }
 
 // --- Previewing and committing ----------------------------------------------------
@@ -1063,6 +1083,7 @@ pub fn preview(conn: &Connection, path: &str) -> Result<ImportPreview> {
         first_date: dates.first().map(|d| d.to_string()),
         last_date: dates.last().map(|d| d.to_string()),
         skipped_images: r.skipped_images,
+        day_ratings: new_day_ratings(conn, &r.day_ratings, &r.journals, None)?.len() as u32,
         warnings,
     })
 }
@@ -1135,7 +1156,36 @@ pub fn import(tx: &Transaction, clock: &mut Clock, device: &str, path: &str, int
         }
         imported += 1;
     }
-    Ok(ImportResult { source: r.source, imported, skipped })
+    let ratings = new_day_ratings(tx, &r.day_ratings, &r.journals, into_journal)?;
+    for (key, rating) in &ratings {
+        changes::write(tx, clock, device, "synced_settings", key, fields(json!({ "value": rating, "deleted_at": null })))?;
+    }
+    Ok(ImportResult { source: r.source, imported, skipped, day_ratings: ratings.len() as u32 })
+}
+
+/// The ratings in a file that would be added, as (setting key, value): those
+/// for days with none, so one set here is never replaced. A journal that is
+/// neither here nor in the file falls back to the default one.
+fn new_day_ratings(
+    conn: &Connection,
+    ratings: &[ExportedDayRating],
+    journals: &[ExportedJournal],
+    into_journal: Option<&str>,
+) -> Result<BTreeMap<String, String>> {
+    let mut out = BTreeMap::new();
+    for d in ratings {
+        if !(1..=10).contains(&d.rating) || crate::store::parse_date(&d.date).is_err() {
+            continue;
+        }
+        let wanted = into_journal.unwrap_or(&d.journal_id);
+        let known = journals.iter().any(|j| j.id == wanted)
+            || conn.query_row("select exists (select 1 from journals where id = ?1)", [wanted], |r| r.get::<_, bool>(0))?;
+        let journal = if known { wanted } else { DEFAULT_JOURNAL };
+        if crate::day_rating::get(conn, journal, &d.date)?.is_none() {
+            out.insert(crate::day_rating::key(journal, &d.date), d.rating.to_string());
+        }
+    }
+    Ok(out)
 }
 
 fn ensure_tag(tx: &Transaction, clock: &mut Clock, device: &str, name: &str) -> Result<String> {

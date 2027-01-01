@@ -1,0 +1,55 @@
+# Builds the Rust core for Apple, then builds the app and runs its tests,
+# unsigned. Nothing is uploaded; apple-testflight.yml does releases.
+name: apple
+
+on:
+  push:
+    branches: [main]
+    paths: ['core/**', 'apple/**', 'scripts/build-apple.sh', '.github/workflows/apple.yml']
+  pull_request:
+    paths: ['core/**', 'apple/**', 'scripts/build-apple.sh', '.github/workflows/apple.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+
+      - name: Install XcodeGen
+        run: command -v xcodegen >/dev/null || brew install xcodegen
+
+      - name: Build core and generate the project
+        env:
+          PROFILE: debug
+        run: |
+          scripts/build-apple.sh
+          cd apple && xcodegen
+
+      - name: Build for the iOS simulator
+        run: |
+          xcodebuild build -project apple/Librelog.xcodeproj -scheme Librelog \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -quiet
+
+      - name: Test on macOS
+        run: |
+          xcodebuild test -project apple/Librelog.xcodeproj -scheme Librelog \
+            -destination 'platform=macOS' CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_ENTITLEMENTS= DEVELOPMENT_TEAM= -quiet

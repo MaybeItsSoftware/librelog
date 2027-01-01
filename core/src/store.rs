@@ -343,6 +343,8 @@ impl Store {
             .map_err(|e| CoreError::Invalid(e.to_string()))?);
         let first_s = ymd(first);
         let g = self.lock();
+        let journal = journal_id.as_deref().unwrap_or(DEFAULT_JOURNAL);
+        let mut ratings = crate::day_rating::between(&g.conn, journal, &first_s, &last)?;
         let mut stmt = g.conn.prepare_cached(
             "select date, end_date, rating from entries
              where deleted_at is null and date <= ?2 and coalesce(end_date, date) >= ?1
@@ -371,9 +373,14 @@ impl Store {
                 d = d.next_day().expect("in range");
             }
         }
+        // A rated day gets a mark even with nothing written on it.
+        for date in ratings.keys() {
+            days.entry(date.clone()).or_default();
+        }
         Ok(days
             .into_iter()
             .map(|(date, (count, sum, rated, before, after))| DayMark {
+                day_rating: ratings.remove(&date),
                 date,
                 entry_count: count,
                 rating: (rated > 0).then(|| sum / rated as f64),
@@ -895,7 +902,7 @@ fn check_date(d: &str) -> Result<()> {
 /// The longest an entry can cover, past its first day: a year.
 const MAX_SPAN_DAYS: i64 = 365;
 
-fn parse_date(d: &str) -> Result<time::Date> {
+pub(crate) fn parse_date(d: &str) -> Result<time::Date> {
     let fmt = time::macros::format_description!("[year]-[month]-[day]");
     time::Date::parse(d, &fmt).map_err(|_| CoreError::Invalid(format!("date {d}: want YYYY-MM-DD")))
 }
@@ -1186,7 +1193,7 @@ mod tests {
         let marks = s.month("2026-10".into(), None).unwrap();
         assert_eq!(
             marks,
-            vec![DayMark { date: "2026-10-03".into(), entry_count: 1, rating: Some(4.0), span_before: false, span_after: false }]
+            vec![DayMark { date: "2026-10-03".into(), entry_count: 1, rating: Some(4.0), day_rating: None, span_before: false, span_after: false }]
         );
 
         let otd: Vec<String> = s.on_this_day("2026-10-03".into()).unwrap().into_iter().map(|e| e.date).collect();

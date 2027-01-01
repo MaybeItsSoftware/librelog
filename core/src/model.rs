@@ -54,6 +54,9 @@ pub struct DayMark {
     /// Entries on this day, counting multi-day entries on every day they cover.
     pub entry_count: u32,
     pub rating: Option<f64>,
+    /// The day's own rating from 1 to 10 (day_rating.rs). A rated day is
+    /// listed even with no entries.
+    pub day_rating: Option<i32>,
     /// A multi-day entry covers this day and the day before / after, so the
     /// calendar can draw it as one band.
     pub span_before: bool,

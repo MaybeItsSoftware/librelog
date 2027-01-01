@@ -53,6 +53,18 @@ public sealed class CoreStore : IDisposable
     /// rating, favourite, tags or attachments). True if it went.
     public bool DiscardIfEmpty(string id) => Call("discard_if_empty", ("id", id)).GetBoolean();
 
+    // --- Day ratings ------------------------------------------------------------
+
+    /// Rates a day from 1 to 10, or clears its rating with null.
+    public void SetDayRating(string date, int? rating, string? journalId = null) =>
+        Call("set_day_rating", ("journal_id", journalId), ("date", date), ("rating", rating));
+
+    public int? DayRating(string date, string? journalId = null)
+    {
+        var value = Call("day_rating", ("journal_id", journalId), ("date", date));
+        return value.ValueKind == JsonValueKind.Number ? value.GetInt32() : null;
+    }
+
     // --- Reading ----------------------------------------------------------------
 
     public List<EntrySummary> Day(string date, string? journalId = null) =>

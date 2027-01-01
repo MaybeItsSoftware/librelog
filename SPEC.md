@@ -184,6 +184,7 @@ on Journal and Calendar; on Calendar it writes on the selected day.
 
 - One newest-first list of every entry, grouped by day under micro-label
   day headers, loaded a page at a time.
+- Under today's heading, the day rating (1–10, §8): one tap.
 - Today's group is always first. With nothing written yet it shows a single
   quiet "New entry" row — no writing prompts.
 - **On this day:** when earlier years have entries on today's date, one
@@ -216,7 +217,10 @@ on Journal and Calendar; on Calendar it writes on the selected day.
 
 ### 6.3 Calendar
 
-- Month grid with entry dots tinted by rating (or by tag / tracker).
+- Month grid with entry dots tinted by rating (or by tag / tracker). A day
+  rating (§8) takes the place of the entries' stars: it tints the day, with or
+  without entries. The dot still means something was written.
+- The selected day, unless in the future, shows its day rating to set or clear.
 - Week strip and year heat-map variants.
 - Tap → day preview sheet; long-press/double-click → editor.
 
@@ -269,8 +273,14 @@ on Journal and Calendar; on Calendar it writes on the selected day.
 
 ## 8. Rating & trackers
 
-- **Rating:** 0–5 stars per entry; day rating = latest or average (setting);
-  custom labels per value.
+- **Entry rating:** 0–5 stars per entry; custom labels per value.
+- **Day rating:** a whole number from 1 to 10 for a day, one per day per
+  journal, independent of entry stars. No entry is needed; one tap sets it and
+  tapping it again clears it. Synced as the `synced_settings` key
+  `day_rating:<journal_id>:<YYYY-MM-DD>` (encrypted like everything else, last
+  writer wins). A key, not a column, so that app versions from before ratings
+  keep it and include it in their snapshots. In calendar colours, 1–3 is low,
+  4–6 middling, 7–10 good.
 - **Trackers:** any tag can become a tracker — *count*, *number* with unit,
   *duration*, *scale* 1–10, *boolean*, *text*. Shown in the Today quick-entry
   row; optional goal and reminder.
@@ -659,7 +669,9 @@ the same formats.
 **Export** (whole journal or one journal): Librelog JSON (lossless; the way
 to move between installs without sync), a zip of Markdown files with YAML
 front matter (Obsidian-friendly, re-importable), one self-contained HTML
-page in the house style, and plain text. DOCX and PDF are later.
+page in the house style, and plain text. DOCX and PDF are later. Day ratings
+are carried by the JSON export only (`day_ratings`); importing it fills in
+days that have no rating and never replaces one.
 
 **Import:** Librelog JSON, Day One (JSON export, zip or file — times placed
 in each entry's own time zone), Daylio CSV (moods → rating, activities →
