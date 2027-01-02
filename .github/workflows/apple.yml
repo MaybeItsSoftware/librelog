@@ -53,7 +53,7 @@ jobs:
   # on macos-15: on xcode-27 they have taken from 34 minutes to over 2 hours.
   ios27:
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
