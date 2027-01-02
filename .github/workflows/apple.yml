@@ -15,8 +15,45 @@ permissions:
 
 jobs:
   build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,aarch64-apple-ios-sim,aarch64-apple-darwin,x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: core
+
+      - name: Install XcodeGen
+        run: command -v xcodegen >/dev/null || brew install xcodegen
+
+      - name: Build core and generate the project
+        env:
+          PROFILE: debug
+        run: |
+          scripts/build-apple.sh
+          cd apple && xcodegen
+
+      - name: Test on macOS
+        run: |
+          xcodebuild test -project apple/Librelog.xcodeproj -scheme Librelog \
+            -destination 'platform=macOS' CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_ENTITLEMENTS= DEVELOPMENT_TEAM= -quiet
+
+  # The iOS 27 build and launch check needs the xcode-27 runner. The tests stay
+  # on macos-15: on xcode-27 they have taken from 34 minutes to over 2 hours.
+  ios27:
     runs-on: xcode-27
-    timeout-minutes: 120
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -83,9 +120,3 @@ jobs:
           path: launch.png
           if-no-files-found: ignore
           retention-days: 7
-
-      - name: Test on macOS
-        run: |
-          xcodebuild test -project apple/Librelog.xcodeproj -scheme Librelog \
-            -destination 'platform=macOS' CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_ENTITLEMENTS= DEVELOPMENT_TEAM= -quiet
