@@ -80,8 +80,8 @@ jobs:
 
   build:
     needs: version
-    runs-on: macos-15
-    timeout-minutes: 60
+    runs-on: xcode-27
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -106,6 +106,17 @@ jobs:
         uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: latest-stable
+
+      - name: Require the iOS 27 SDK (ITMS-90725)
+        # App Store Connect refuses uploads built with an older SDK from April
+        # 2027. Xcode 27 is only on the xcode-27 runner label.
+        run: |
+          sdk="$(xcrun --sdk iphoneos --show-sdk-version)"
+          echo "$(xcodebuild -version | head -1), iOS SDK $sdk"
+          if [ "${sdk%%.*}" -lt 27 ]; then
+            echo "::error::iOS SDK $sdk is older than 27. Use runs-on: xcode-27."
+            exit 1
+          fi
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
